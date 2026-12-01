@@ -206,11 +206,11 @@ bin/tenant.php restore acme --into=restore-acme --check
   SLA.
 - Mantenimiento programado no cuenta como indisponibilidad si se avisa con 48 h.
 
-## 8. Paquetes y precio
+## 8. Paquetes y condiciones comerciales
 
-> **Borrador para validar con el primer cliente.** No es una cotización. Los
-> valores están en COP y sirven para discutir estructura y margen, no para
-> publicar.
+> **Los planes definen límites operativos; las cifras se acuerdan por contrato.**
+> Este documento público no incluye precios, costos ni márgenes. La propuesta
+> económica se entrega por separado a cada cliente.
 
 | | **Esencial** | **Profesional** | **Dedicado** |
 |---|---|---|---|
@@ -221,8 +221,6 @@ bin/tenant.php restore acme --into=restore-acme --check
 | Respaldo | 7 días | 30 días | 90 días |
 | Subdominio | `cliente.dominio.com` | `cliente.dominio.com` | Dominio propio opcional |
 | Soporte | Esencial | Profesional | Dedicado |
-| Precio/mes (borrador) | 150.000–250.000 | 350.000–450.000 | 800.000–1.200.000 |
-| Implementación (una vez) | 1–2 salarios/día | 2–3 | A convenir |
 
 Servicios adicionales, siempre cotizados aparte:
 
@@ -232,29 +230,18 @@ Servicios adicionales, siempre cotizados aparte:
 - Retención extendida de respaldos.
 - Acompañamiento en el cierre contable.
 
-Reglas comerciales:
+Condiciones del servicio:
 
-1. **Instalación incluida** en el primer año; después se cobra el alta.
-2. **Pago mensual anticipado**; anual con 10–15 % de descuento.
+1. **Instalación y alta:** se definen en la propuesta económica de cada
+   contrato.
+2. **Facturación:** mensual anticipada, salvo acuerdo anual; las condiciones de
+   pago constan en el contrato.
 3. **Impago:** aviso a los 5 días, suspensión a los 15, datos conservados 30
    días y luego exportación y borrado.
 4. **Ajuste anual** por inflación o costo de infraestructura, avisado con 30
    días.
 5. **Datos del cliente son del cliente.** Se entregan en SQL/CSV al día
    siguiente de solicitarlo, incluso si termina la relación.
-
-### Estructura de coste por cliente
-
-| Concepto | Orden de magnitud |
-|---|---|
-| VPS compartido (6 clientes en 8 GB) | ~20.000 COP/mes por cliente |
-| Almacenamiento de respaldos | ~5.000–15.000 COP/mes |
-| Dominio y TLS | ~5.000 COP/mes (TLS automático) |
-| Soporte (1–2 h/mes a coste interno) | variable, el mayor costo |
-| Pasarela de pago | 2,5–4 % de lo cobrado, si se usa |
-
-Con eso, un plan Profesional de 400.000 COP deja margen para soporte e
-infraestructura. El número se cierra con el primer contrato real, no antes.
 
 ## 9. Seguridad, privacidad y baja
 

@@ -37,7 +37,8 @@ uso de la marca.
 
 ## Cómo solicitar una
 
-Escribe a **edwinacarabali@gmail.com** con:
+Escribe al titular desde su perfil de GitHub
+([wytreep](https://github.com/wytreep)) o abre un issue en el repositorio con:
 
 1. Nombre de la empresa o persona.
 2. Uso previsto del software.
