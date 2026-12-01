@@ -24,3 +24,6 @@ database/migrations/*.sql
 
 # Artefactos de auditoria visual (Hallmark: capturas y registros)
 .hallmark/
+
+# Grafo local de graphify (se regenera con /graphify)
+graphify-out/

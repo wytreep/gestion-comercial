@@ -1,0 +1,3 @@
+﻿# Salidas generadas de Word y sus diagramas: duplican docs/ y no aportan
+# relaciones nuevas al grafo. Las fuentes siguen en docs/.
+docs/entregables/
