@@ -21,6 +21,15 @@ explorar el código con `grep`, `glob` o lecturas masivas de archivos:
    El informe es para revisión de arquitectura, no para buscar un símbolo.
 5. `graphify-out/` no se versiona (está en `.gitignore`) y se regenera cuando haga falta.
 
+## Subagentes y modos de trabajo
+
+- `backend`, `db` y `qa` viven en `.opencode/agents/`; `explore` es integrado.
+- Toda tarea se etiqueta antes de empezar: `auto`, `asistido` o `humano`.
+- En modo `humano`, el agente principal no implementa: escribe la tarjeta de
+  tarea y revisa el cambio del programador.
+- Un subagente no hace merge, no toca datos reales y no lee `.env`.
+- Detalle, tarjeta de tarea y contrato de entrega: `docs/agentes.md`.
+
 ## Reglas del proyecto
 
 - Un PR = un entregable con evidencia.
