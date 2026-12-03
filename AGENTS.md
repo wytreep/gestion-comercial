@@ -21,6 +21,24 @@ explorar el código con `grep`, `glob` o lecturas masivas de archivos:
    El informe es para revisión de arquitectura, no para buscar un símbolo.
 5. `graphify-out/` no se versiona (está en `.gitignore`) y se regenera cuando haga falta.
 
+## Subagentes y modos de trabajo
+
+- `backend`, `db` y `qa` viven en `.opencode/agents/`; `explore` es integrado.
+- Toda tarea se etiqueta antes de empezar: `auto`, `asistido` o `humano`.
+- En modo `humano`, el agente principal no implementa: escribe la tarjeta de
+  tarea y revisa el cambio del programador.
+- Un subagente no hace merge, no toca datos reales y no lee `.env`.
+- Detalle, tarjeta de tarea y contrato de entrega: `docs/agentes.md`.
+
+## Skills
+
+- `.opencode/skills/` incluye `ponytail` y sus cinco comandos, copiados del
+  repositorio oficial (MIT). Ver `.opencode/skills/UPSTREAM.md`.
+- `ponytail` reduce el código nuevo; no autoriza a saltarse las reglas de este
+  archivo. Ante conflicto, mandan las reglas del proyecto.
+- `ponytail-review` y `qa` se solapan: `qa` es el contrato del proyecto y
+  devuelve veredicto; `ponytail-review` es una segunda mirada opcional.
+
 ## Reglas del proyecto
 
 - Un PR = un entregable con evidencia.
