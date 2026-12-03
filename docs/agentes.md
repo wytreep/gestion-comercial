@@ -128,6 +128,34 @@ Copy-Item .opencode\agents\*.md "$env:USERPROFILE\.config\opencode\agents\" -For
 El repositorio guarda la copia canónica; la global es una instalación. Si
 cambias un agente, actualiza las dos o vuelve a copiar.
 
+## Skills
+
+Además de los agentes, el proyecto trae seis skills en `.opencode/skills/`,
+copiadas de [Ponytail](https://github.com/DietrichGebert/ponytail) (MIT, commit
+`ebd8654`). No son dependencias: son archivos Markdown que el agente carga
+cuando la tarea encaja.
+
+| Skill | Cuándo se usa |
+|---|---|
+| `ponytail` | Cualquier tarea de código; elige el cambio más pequeño que resuelve el problema. Niveles `lite`, `full` y `ultra`. |
+| `ponytail-review` | Segunda mirada a un cambio: corrección, seguridad, carga, tests y qué sobra. |
+| `ponytail-audit` | La misma revisión sobre todo el repositorio, por prioridad. |
+| `ponytail-debt` | Recoge los comentarios `shortcut:` que se dejaron pendientes. |
+| `ponytail-gain` | Muestra el impacto medido del benchmark. |
+| `ponytail-help` | Referencia de niveles y comandos. |
+
+Precedencia: las reglas de `AGENTS.md` y el contrato de `qa` mandan sobre
+Ponytail. Ponytail reduce código nuevo; no autoriza a saltarse el grafo primero,
+el dinero en centavos, los enums cerrados ni los permisos en el servidor.
+
+Instalación global, para otros proyectos:
+
+```powershell
+Copy-Item .opencode\skills\* "$env:USERPROFILE\.config\opencode\skills\" -Recurse -Force
+```
+
+Origen, licencia y actualización: `.opencode/skills/UPSTREAM.md`.
+
 ## Qué no delegar
 
 - Decisiones de negocio, precios, contratos y tratamiento de datos.
