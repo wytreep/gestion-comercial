@@ -14,6 +14,8 @@ docker/db/data/
 
 # Datos reales de clientes/ventas: nunca versionar.
 database/private/
+# Documentos internos: precios, costos, margenes y estrategia comercial.
+docs/privado/
 # Red de seguridad: solo el esquema puede entrar al repositorio.
 database/migrations/*.sql
 !database/migrations/001_schema.sql

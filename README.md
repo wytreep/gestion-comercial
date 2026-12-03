@@ -218,5 +218,5 @@ servicio sin publicar tus modificaciones o distribuirlo como marca blanca,
 existe una **licencia comercial** alternativa. Ver
 [COMMERCIAL.md](COMMERCIAL.md).
 
-Copyright © 2026 Edwin Carabali. El titular conserva los derechos de autor y
+Copyright © 2026 Gestión Comercial. El titular conserva los derechos de autor y
 otorga sobre el software las licencias descritas en este documento.
