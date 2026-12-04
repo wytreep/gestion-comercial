@@ -203,6 +203,27 @@ abstract class BaseService extends BaseRepository
     }
 
     /**
+     * Importe leído de la base de datos. MySQL entrega `DECIMAL` como texto
+     * ("299.97"), que es justo lo que `Money::fromDecimal` espera; un `int`
+     * llega así cuando la columna es `INT` o `SUM` devuelve cero.
+     */
+    protected function dinero(mixed $raw): Money
+    {
+        return Money::fromDecimal(is_int($raw) ? $raw : (string) $raw);
+    }
+
+    /**
+     * Número para la respuesta JSON. Todo el cálculo de dinero va en centavos;
+     * esta es la única conversión a coma flotante y ocurre al final, sobre un
+     * importe ya exacto. Se mantiene el número (y no el texto de
+     * `Money::toDecimal`) porque es el contrato que ya consume el cliente.
+     */
+    protected function decimal(Money $moneda): float
+    {
+        return (float) $moneda->toDecimal();
+    }
+
+    /**
      * Identificador numérico positivo recibido en el cuerpo o la ruta.
      *
      * @param array<string,mixed> $data

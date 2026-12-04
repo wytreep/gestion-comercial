@@ -20,18 +20,26 @@ final class ReporteService extends BaseService
         $stock    = $this->getStock();
         $topClientes = $this->getTopClientes($mes);
 
-        $ganancia = $ventas['total'] - $compras['total'];
-        $margen   = $ventas['total'] > 0
-            ? round(($ganancia / $ventas['total']) * 100, 1)
+        $ganancia = $ventas['total']->subtract($compras['total']);
+        $centavosVentas = $ventas['total']->toCents();
+        $margen   = $centavosVentas > 0
+            ? round($ganancia->toCents() / $centavosVentas * 100, 1)
             : 0;
 
         return [
             'periodo'      => $mes,
-            'ventas'       => $ventas,
-            'compras'      => $compras,
-            'ganancia'     => $ganancia,
+            'ventas'       => [
+                'count'   => $ventas['count'],
+                'total'   => $this->decimal($ventas['total']),
+                'cobrado' => $this->decimal($ventas['cobrado']),
+            ],
+            'compras'      => ['total' => $this->decimal($compras['total'])],
+            'ganancia'     => $this->decimal($ganancia),
             'margen'       => $margen,
-            'cartera'      => $cartera,
+            'cartera'      => [
+                'total'   => $this->decimal($cartera['total']),
+                'detalle' => $cartera['detalle'],
+            ],
             'stock'        => $stock,
             'top_clientes' => $topClientes,
         ];
@@ -229,8 +237,8 @@ final class ReporteService extends BaseService
         );
         return [
             'count'   => (int)   ($row['cnt']     ?? 0),
-            'total'   => (float) ($row['total']   ?? 0),
-            'cobrado' => (float) ($row['cobrado'] ?? 0),
+            'total'   => $this->dinero($row['total']   ?? 0),
+            'cobrado' => $this->dinero($row['cobrado'] ?? 0),
         ];
     }
 
@@ -242,7 +250,7 @@ final class ReporteService extends BaseService
              WHERE DATE_FORMAT(fecha_compra, '%Y-%m') = :mes",
             [':mes' => $mes]
         );
-        return ['total' => (float) ($row['total'] ?? 0)];
+        return ['total' => $this->dinero($row['total'] ?? 0)];
     }
 
     private function getCartera(): array
@@ -262,7 +270,7 @@ final class ReporteService extends BaseService
              GROUP BY cl.id ORDER BY saldo_total DESC"
         );
         return [
-            'total'   => (float) ($row['total'] ?? 0),
+            'total'   => $this->dinero($row['total'] ?? 0),
             'detalle' => $detalle,
         ];
     }

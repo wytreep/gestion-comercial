@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Domain\Money;
 use DateTimeImmutable;
 
 /**
@@ -68,13 +69,13 @@ final class FinanzasService extends BaseService
         ) ?? ['pedidos' => 0, 'total' => 0, 'cobrado' => 0];
 
         $costo = $this->queryOne(
-            "SELECT COALESCE(SUM(
+            "SELECT ROUND(COALESCE(SUM(
                         dv.cantidad * CASE
                           WHEN p.unidad_medida = 'canasta' AND p.kilos_por_canasta > 0
                             THEN p.precio_compra / p.kilos_por_canasta
                           ELSE p.precio_compra
                         END
-                    ), 0) AS total
+                    ), 0), 2) AS total
              FROM detalle_venta dv
              JOIN ventas v    ON v.id = dv.venta_id
              JOIN productos p ON p.id = dv.producto_id
@@ -85,22 +86,27 @@ final class FinanzasService extends BaseService
 
         $gastos = $this->getGastosOperativos($desde, $hasta);
 
-        $ingresos          = (float) $ventas['total'];
-        $costoVentas       = (float) $costo['total'];
-        $gastosOperativos  = (float) $gastos['total'];
-        $utilidadBruta     = $ingresos - $costoVentas;
-        $utilidadOperativa = $utilidadBruta - $gastosOperativos;
+        $ingresos          = $this->dinero($ventas['total']);
+        $costoVentas       = $this->dinero($costo['total']);
+        $gastosOperativos  = $gastos['total'];
+        $utilidadBruta     = $ingresos->subtract($costoVentas);
+        $utilidadOperativa = $utilidadBruta->subtract($gastosOperativos);
+        $centavosVentas    = $ingresos->toCents();
 
         return [
-            'ingresos_operacionales' => $ingresos,
+            'ingresos_operacionales' => $this->decimal($ingresos),
             'pedidos'                => (int) $ventas['pedidos'],
-            'cobrado'                => (float) $ventas['cobrado'],
-            'costo_ventas'           => $costoVentas,
-            'utilidad_bruta'         => $utilidadBruta,
-            'gastos_operativos'      => $gastosOperativos,
-            'utilidad_operativa'     => $utilidadOperativa,
-            'margen_bruto'           => $ingresos > 0 ? round($utilidadBruta / $ingresos * 100, 1) : 0.0,
-            'margen_operativo'       => $ingresos > 0 ? round($utilidadOperativa / $ingresos * 100, 1) : 0.0,
+            'cobrado'                => $this->decimal($this->dinero($ventas['cobrado'])),
+            'costo_ventas'           => $this->decimal($costoVentas),
+            'utilidad_bruta'         => $this->decimal($utilidadBruta),
+            'gastos_operativos'      => $this->decimal($gastosOperativos),
+            'utilidad_operativa'     => $this->decimal($utilidadOperativa),
+            'margen_bruto'           => $centavosVentas > 0
+                ? round($utilidadBruta->toCents() / $centavosVentas * 100, 1)
+                : 0.0,
+            'margen_operativo'       => $centavosVentas > 0
+                ? round($utilidadOperativa->toCents() / $centavosVentas * 100, 1)
+                : 0.0,
             'detalle_gastos'         => $gastos['detalle'],
             'gastos_por_categoria'   => $gastos['por_categoria'],
         ];
@@ -122,14 +128,14 @@ final class FinanzasService extends BaseService
             [':desde' => $desde, ':hasta' => $hasta]
         );
 
-        $total = 0.0;
+        $total = Money::zero();
         $porCategoria = [];
         foreach ($detalle as &$g) {
-            $monto = (float) $g['monto'];
-            $g['monto'] = $monto;
-            $total += $monto;
+            $monto = $this->dinero($g['monto']);
+            $g['monto'] = $this->decimal($monto);
+            $total = $total->add($monto);
             $cat = (string) $g['categoria'];
-            $porCategoria[$cat] = ($porCategoria[$cat] ?? 0.0) + $monto;
+            $porCategoria[$cat] = ($porCategoria[$cat] ?? Money::zero())->add($monto);
         }
         unset($g);
 
@@ -137,7 +143,14 @@ final class FinanzasService extends BaseService
         foreach ($porCategoria as $categoria => $monto) {
             $categorias[] = ['categoria' => $categoria, 'monto' => $monto];
         }
-        usort($categorias, static fn(array $a, array $b): int => $b['monto'] <=> $a['monto']);
+        usort(
+            $categorias,
+            static fn(array $a, array $b): int => $b['monto']->toCents() <=> $a['monto']->toCents()
+        );
+        $categorias = array_map(
+            fn(array $c): array => ['categoria' => $c['categoria'], 'monto' => $this->decimal($c['monto'])],
+            $categorias
+        );
 
         return ['total' => $total, 'detalle' => $detalle, 'por_categoria' => $categorias];
     }
@@ -193,22 +206,22 @@ final class FinanzasService extends BaseService
         );
 
         foreach ($saldos as &$s) {
-            $s['total'] = (float) $s['total'];
+            $s['total'] = $this->decimal($this->dinero($s['total']));
             $s['transacciones'] = (int) $s['transacciones'];
         }
         unset($s);
 
         foreach ($porMedio as &$m) {
-            $m['total'] = (float) $m['total'];
+            $m['total'] = $this->decimal($this->dinero($m['total']));
             $m['transacciones'] = (int) $m['transacciones'];
         }
         unset($m);
 
         foreach ($egresosDetalle as &$e) {
             $e['id'] = (int) $e['id'];
-            $e['total_productos'] = (float) $e['total_productos'];
-            $e['total_gastos'] = (float) $e['total_gastos'];
-            $e['total_inversion'] = (float) $e['total_inversion'];
+            $e['total_productos'] = $this->decimal($this->dinero($e['total_productos']));
+            $e['total_gastos'] = $this->decimal($this->dinero($e['total_gastos']));
+            $e['total_inversion'] = $this->decimal($this->dinero($e['total_inversion']));
         }
         unset($e);
 
@@ -218,16 +231,17 @@ final class FinanzasService extends BaseService
                 (SELECT COALESCE(SUM(total_inversion), 0) FROM compras) AS saldo"
         ) ?? ['saldo' => 0];
 
-        $ingresosTotal = (float) $ingresos['total'];
-        $egresosTotal  = (float) $egresos['total'];
+        $ingresosTotal = $this->dinero($ingresos['total']);
+        $egresosTotal  = $this->dinero($egresos['total']);
+        $neto          = $ingresosTotal->subtract($egresosTotal);
 
         return [
-            'ingresos'          => $ingresosTotal,
-            'egresos'           => $egresosTotal,
-            'neto'              => $ingresosTotal - $egresosTotal,
+            'ingresos'          => $this->decimal($ingresosTotal),
+            'egresos'           => $this->decimal($egresosTotal),
+            'neto'              => $this->decimal($neto),
             'num_cobros'        => (int) $ingresos['num'],
             'num_compras'       => (int) $egresos['num'],
-            'posicion_caja'     => (float) $posicion['saldo'],
+            'posicion_caja'     => $this->decimal($this->dinero($posicion['saldo'])),
             'saldos_destino'    => $saldos,
             'por_medio'         => $porMedio,
             'serie_diaria'      => $this->getSerieDiaria($desde, $hasta),
@@ -255,32 +269,32 @@ final class FinanzasService extends BaseService
 
         $mapIngresos = [];
         foreach ($ingresos as $r) {
-            $mapIngresos[(string) $r['fecha']] = (float) $r['total'];
+            $mapIngresos[(string) $r['fecha']] = $this->dinero($r['total']);
         }
         $mapEgresos = [];
         foreach ($egresos as $r) {
-            $mapEgresos[(string) $r['fecha']] = (float) $r['total'];
+            $mapEgresos[(string) $r['fecha']] = $this->dinero($r['total']);
         }
 
         $inicio = new DateTimeImmutable($desde);
         $fin    = new DateTimeImmutable($hasta);
-        $acum   = 0.0;
+        $acum   = Money::zero();
         $serie  = [];
 
         for ($dia = $inicio; $dia < $fin; $dia = $dia->modify('+1 day')) {
             $fecha    = $dia->format('Y-m-d');
-            $ing      = $mapIngresos[$fecha] ?? 0.0;
-            $egr      = $mapEgresos[$fecha] ?? 0.0;
-            $neto     = $ing - $egr;
-            $acum    += $neto;
+            $ing      = $mapIngresos[$fecha] ?? Money::zero();
+            $egr      = $mapEgresos[$fecha] ?? Money::zero();
+            $neto     = $ing->subtract($egr);
+            $acum     = $acum->add($neto);
 
             $serie[] = [
                 'fecha'      => $fecha,
                 'label'      => $dia->format('d/m'),
-                'ingresos'   => $ing,
-                'egresos'    => $egr,
-                'neto'       => $neto,
-                'acumulado'  => $acum,
+                'ingresos'   => $this->decimal($ing),
+                'egresos'    => $this->decimal($egr),
+                'neto'       => $this->decimal($neto),
+                'acumulado'  => $this->decimal($acum),
             ];
         }
 
@@ -295,13 +309,13 @@ final class FinanzasService extends BaseService
             "SELECT p.id, p.nombre, p.unidad_medida,
                     COALESCE(SUM(dv.cantidad), 0) AS unidades,
                     COALESCE(SUM(dv.subtotal), 0) AS ventas,
-                    COALESCE(SUM(
+                    ROUND(COALESCE(SUM(
                         dv.cantidad * CASE
                           WHEN p.unidad_medida = 'canasta' AND p.kilos_por_canasta > 0
                             THEN p.precio_compra / p.kilos_por_canasta
                           ELSE p.precio_compra
                         END
-                    ), 0) AS costo
+                    ), 0), 2) AS costo
              FROM detalle_venta dv
              JOIN ventas v    ON v.id = dv.venta_id
              JOIN productos p ON p.id = dv.producto_id
@@ -312,27 +326,32 @@ final class FinanzasService extends BaseService
             [':desde' => $desde, ':hasta' => $hasta]
         );
 
-        $totalVentas = 0.0;
+        $totalVentas = Money::zero();
         foreach ($rows as $r) {
-            $totalVentas += (float) $r['ventas'];
+            $totalVentas = $totalVentas->add($this->dinero($r['ventas']));
         }
 
         $productos = [];
         foreach ($rows as $r) {
-            $ventas  = (float) $r['ventas'];
-            $costo   = (float) $r['costo'];
-            $utilidad = $ventas - $costo;
+            $ventas   = $this->dinero($r['ventas']);
+            $costo    = $this->dinero($r['costo']);
+            $utilidad = $ventas->subtract($costo);
+            $centavosVentas = $ventas->toCents();
 
             $productos[] = [
                 'id'             => (int) $r['id'],
                 'nombre'         => (string) $r['nombre'],
                 'unidad_medida'  => (string) $r['unidad_medida'],
                 'unidades'       => (float) $r['unidades'],
-                'ventas'         => $ventas,
-                'costo'          => $costo,
-                'utilidad'       => $utilidad,
-                'margen'         => $ventas > 0 ? round($utilidad / $ventas * 100, 1) : 0.0,
-                'participacion'  => $totalVentas > 0 ? round($ventas / $totalVentas * 100, 1) : 0.0,
+                'ventas'         => $this->decimal($ventas),
+                'costo'          => $this->decimal($costo),
+                'utilidad'       => $this->decimal($utilidad),
+                'margen'         => $centavosVentas > 0
+                    ? round($utilidad->toCents() / $centavosVentas * 100, 1)
+                    : 0.0,
+                'participacion'  => $totalVentas->toCents() > 0
+                    ? round($centavosVentas / $totalVentas->toCents() * 100, 1)
+                    : 0.0,
             ];
         }
 
@@ -350,13 +369,13 @@ final class FinanzasService extends BaseService
         ) ?? ['total' => 0];
 
         $inventario = $this->queryOne(
-            "SELECT COALESCE(SUM(
+            "SELECT ROUND(COALESCE(SUM(
                         p.stock_actual * CASE
                           WHEN p.unidad_medida = 'canasta' AND p.kilos_por_canasta > 0
                             THEN p.precio_compra / p.kilos_por_canasta
                           ELSE p.precio_compra
                         END
-                    ), 0) AS valor
+                    ), 0), 2) AS valor
              FROM productos p
              WHERE p.activo = 1"
         ) ?? ['valor' => 0];
@@ -370,12 +389,12 @@ final class FinanzasService extends BaseService
             [':mes' => $previo]
         ) ?? ['total' => 0];
 
-        $ventas        = (float) $estado['ingresos_operacionales'];
-        $utilidadBruta = (float) $estado['utilidad_bruta'];
-        $gastos        = (float) $estado['gastos_operativos'];
-        $carteraTotal  = (float) $cartera['total'];
-        $valorInv      = (float) $inventario['valor'];
-        $ventasAnt     = (float) $ventasPrevias['total'];
+        $ventas        = $estado['ingresos_operacionales'];
+        $utilidadBruta = $estado['utilidad_bruta'];
+        $gastos        = $estado['gastos_operativos'];
+        $carteraTotal  = $this->decimal($this->dinero($cartera['total']));
+        $valorInv      = $this->decimal($this->dinero($inventario['valor']));
+        $ventasAnt     = $this->decimal($this->dinero($ventasPrevias['total']));
 
         $margenRatio = $ventas > 0 ? $utilidadBruta / $ventas : 0.0;
 
@@ -386,14 +405,14 @@ final class FinanzasService extends BaseService
             'punto_equilibrio'     => $margenRatio > 0 ? round($gastos / $margenRatio, 0) : 0.0,
             'cartera'              => $carteraTotal,
             'dso'                  => $ventas > 0 ? round($carteraTotal / ($ventas / 30), 1) : 0.0,
-            'rotacion_inventario'  => $valorInv > 0 ? round((float) $estado['costo_ventas'] / $valorInv, 2) : 0.0,
+            'rotacion_inventario'  => $valorInv > 0 ? round($estado['costo_ventas'] / $valorInv, 2) : 0.0,
             'valor_inventario'     => $valorInv,
             'crecimiento_ventas'   => $ventasAnt > 0 ? round(($ventas - $ventasAnt) / $ventasAnt * 100, 1) : null,
             'cartera_sobre_ventas' => $ventas > 0 ? round($carteraTotal / $ventas * 100, 1) : 0.0,
             'cobertura_gastos'     => $gastos > 0 ? round($utilidadBruta / $gastos, 2) : 0.0,
-            'compras_mes'          => (float) $flujo['egresos'],
-            'flujo_neto'           => (float) $flujo['neto'],
-            'saldo_caja'           => (float) $flujo['posicion_caja'],
+            'compras_mes'          => $flujo['egresos'],
+            'flujo_neto'           => $flujo['neto'],
+            'saldo_caja'           => $flujo['posicion_caja'],
             'pedidos'              => (int) $estado['pedidos'],
             'ventas'               => $ventas,
             'productos_con_venta'  => count($productos),
@@ -425,13 +444,13 @@ final class FinanzasService extends BaseService
 
         $costos = $this->query(
             "SELECT DATE_FORMAT(v.fecha_venta, '%Y-%m') AS mes,
-                    COALESCE(SUM(
+                    ROUND(COALESCE(SUM(
                         dv.cantidad * CASE
                           WHEN p.unidad_medida = 'canasta' AND p.kilos_por_canasta > 0
                             THEN p.precio_compra / p.kilos_por_canasta
                           ELSE p.precio_compra
                         END
-                    ), 0) AS total
+                    ), 0), 2) AS total
              FROM detalle_venta dv
              JOIN ventas v    ON v.id = dv.venta_id
              JOIN productos p ON p.id = dv.producto_id
@@ -480,23 +499,23 @@ final class FinanzasService extends BaseService
 
         $tendencia = [];
         foreach ($lista as $m) {
-            $v  = $mapVentas[$m] ?? 0.0;
-            $c  = $mapCostos[$m] ?? 0.0;
-            $g  = $mapGastos[$m] ?? 0.0;
-            $cb = $mapCobros[$m] ?? 0.0;
-            $cp = $mapCompras[$m] ?? 0.0;
+            $v  = $mapVentas[$m] ?? Money::zero();
+            $c  = $mapCostos[$m] ?? Money::zero();
+            $g  = $mapGastos[$m] ?? Money::zero();
+            $cb = $mapCobros[$m] ?? Money::zero();
+            $cp = $mapCompras[$m] ?? Money::zero();
 
             $tendencia[] = [
                 'mes'               => $m,
                 'label'             => $this->etiquetaMesCorta($m),
-                'ventas'            => $v,
-                'costo'             => $c,
-                'utilidad_bruta'    => $v - $c,
-                'gastos'            => $g,
-                'utilidad_operativa'=> $v - $c - $g,
-                'cobros'            => $cb,
-                'compras'           => $cp,
-                'flujo'             => $cb - $cp,
+                'ventas'            => $this->decimal($v),
+                'costo'             => $this->decimal($c),
+                'utilidad_bruta'    => $this->decimal($v->subtract($c)),
+                'gastos'            => $this->decimal($g),
+                'utilidad_operativa'=> $this->decimal($v->subtract($c)->subtract($g)),
+                'cobros'            => $this->decimal($cb),
+                'compras'           => $this->decimal($cp),
+                'flujo'             => $this->decimal($cb->subtract($cp)),
             ];
         }
 
@@ -524,11 +543,11 @@ final class FinanzasService extends BaseService
         return [
             'periodo'           => $previo,
             'periodo_label'     => $this->etiquetaMes($previo),
-            'ventas'            => (float) $estado['ingresos_operacionales'],
-            'utilidad_bruta'    => (float) $estado['utilidad_bruta'],
-            'utilidad_operativa'=> (float) $estado['utilidad_operativa'],
-            'cobros'            => (float) $cobros['total'],
-            'compras'           => (float) $compras['total'],
+            'ventas'            => $estado['ingresos_operacionales'],
+            'utilidad_bruta'    => $estado['utilidad_bruta'],
+            'utilidad_operativa'=> $estado['utilidad_operativa'],
+            'cobros'            => $this->decimal($this->dinero($cobros['total'])),
+            'compras'           => $this->decimal($this->dinero($compras['total'])),
         ];
     }
 
@@ -538,7 +557,7 @@ final class FinanzasService extends BaseService
     {
         $map = [];
         foreach ($rows as $r) {
-            $map[(string) $r['mes']] = (float) $r['total'];
+            $map[(string) $r['mes']] = $this->dinero($r['total']);
         }
         return $map;
     }

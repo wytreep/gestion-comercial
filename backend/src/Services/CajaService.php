@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Domain\Money;
+
 final class CajaService extends BaseService
 {
     public function getFlujo(string $desde, string $hasta): array
@@ -15,15 +17,15 @@ final class CajaService extends BaseService
 
         return [
             'flujo' => [
-                'ingresos'    => $ingresos,
-                'inversiones' => $inversiones,
+                'ingresos'    => $this->decimal($ingresos),
+                'inversiones' => $this->decimal($inversiones),
             ],
             'saldos'      => $saldos,
             'movimientos' => $movimientos,
         ];
     }
 
-    private function getIngresos(string $desde, string $hasta): float
+    private function getIngresos(string $desde, string $hasta): Money
     {
         $r = $this->queryOne(
             "SELECT COALESCE(SUM(monto), 0) AS total
@@ -31,10 +33,10 @@ final class CajaService extends BaseService
              WHERE DATE(fecha_pago) BETWEEN :d AND :h",
             [':d' => $desde, ':h' => $hasta]
         );
-        return (float) $r['total'];
+        return $this->dinero($r['total']);
     }
 
-    private function getInversiones(string $desde, string $hasta): float
+    private function getInversiones(string $desde, string $hasta): Money
     {
         $r = $this->queryOne(
             "SELECT COALESCE(SUM(total_inversion), 0) AS total
@@ -42,7 +44,7 @@ final class CajaService extends BaseService
              WHERE fecha_compra BETWEEN :d AND :h",
             [':d' => $desde, ':h' => $hasta]
         );
-        return (float) $r['total'];
+        return $this->dinero($r['total']);
     }
 
     private function getSaldosPorDestino(string $desde, string $hasta): array
