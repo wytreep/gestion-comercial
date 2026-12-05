@@ -240,7 +240,8 @@ docker compose exec -T db rm -f /tmp/demo.sql
 ```
 
 Los precios son de demostración. Cámbialos en **Productos** antes de operar con
-clientes reales.
+clientes reales. El seed solo inserta si el catálogo está vacío: si la base ya
+tiene categorías o productos, no toca nada.
 
 ### Migraciones incrementales
 
