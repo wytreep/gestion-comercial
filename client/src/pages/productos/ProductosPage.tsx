@@ -252,7 +252,17 @@ function FormProducto({ producto, onSuccess }: { producto?: Producto; onSuccess:
     queryFn: categoriasApi.listar,
   });
 
-  const { register, handleSubmit, watch, formState: { isSubmitting } } = useForm({
+  const sinCategorias = !cargandoCategorias && categorias.length === 0;
+
+  // En una instalación nueva no hay categorías: se abre la creación directa
+  // para que el negocio escriba la primera sin buscar el botón.
+  useEffect(() => {
+    if (sinCategorias) setCrearCategoria(true);
+  }, [sinCategorias]);
+
+  const qc = useQueryClient();
+
+  const { register, handleSubmit, watch, setValue, formState: { isSubmitting } } = useForm({
     defaultValues: {
       nombre: producto?.nombre ?? '',
       categoria_id: producto?.categoria_id ? String(producto.categoria_id) : '',
@@ -281,6 +291,12 @@ function FormProducto({ producto, onSuccess }: { producto?: Producto; onSuccess:
         }
         const categoria = await categoriasApi.crear({ nombre });
         categoriaId = categoria.id;
+        // La categoría ya existe: se pasa al selector para que un reintento
+        // del producto no vuelva a crearla.
+        setValue('categoria_id', String(categoriaId));
+        setCrearCategoria(false);
+        setNuevaCategoria('');
+        void qc.invalidateQueries({ queryKey: ['categorias'] });
       }
 
       if (!categoriaId) {
@@ -338,23 +354,32 @@ function FormProducto({ producto, onSuccess }: { producto?: Producto; onSuccess:
         <div className="field col-span-2">
           <label htmlFor="producto-categoria" className="label">Categoría *</label>
           {crearCategoria ? (
-            <div className="flex gap-2">
-              <input
-                id="producto-nueva-categoria"
-                type="text"
-                className="input"
-                placeholder="Ej: Frutas"
-                value={nuevaCategoria}
-                onChange={e => setNuevaCategoria(e.target.value)}
-                autoFocus
-              />
-              <button
-                type="button"
-                className="btn-secondary btn-sm shrink-0"
-                onClick={() => { setCrearCategoria(false); setNuevaCategoria(''); }}
-              >
-                Cancelar
-              </button>
+            <div className="space-y-1">
+              <div className="flex gap-2">
+                <input
+                  id="producto-nueva-categoria"
+                  type="text"
+                  className="input"
+                  placeholder="Ej: Frutas"
+                  value={nuevaCategoria}
+                  onChange={e => setNuevaCategoria(e.target.value)}
+                  autoFocus
+                />
+                {!sinCategorias && (
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm shrink-0"
+                    onClick={() => { setCrearCategoria(false); setNuevaCategoria(''); }}
+                  >
+                    Cancelar
+                  </button>
+                )}
+              </div>
+              {sinCategorias && (
+                <p className="field-help">
+                  Aún no hay categorías. Escribe la primera; quedará disponible para los demás productos.
+                </p>
+              )}
             </div>
           ) : (
             <div className="flex gap-2">
