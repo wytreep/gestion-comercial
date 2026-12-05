@@ -80,6 +80,7 @@ VERSION = "3.1.0"
 IMAGES_INDEX: dict[str, dict] = {}
 PROJECT = "Gestión Comercial"
 SUBTITLE = "ERP multi-cliente para distribución y comercio"
+AUTOR = "Edwin A. Carabali"
 
 
 # ---------------------------------------------------------------------------
@@ -445,7 +446,7 @@ def configure_document(doc, ed):
 
     doc.core_properties.title = f"{PROJECT} — Documentación ({ed['label']})"
     doc.core_properties.subject = SUBTITLE
-    doc.core_properties.author = PROJECT
+    doc.core_properties.author = AUTOR
     doc.core_properties.keywords = "ERP, SaaS, arquitectura, seguridad, documentación"
     doc.core_properties.comments = f"Edición {ed['label']} generada desde docs/."
 
@@ -581,7 +582,7 @@ def add_cover(doc, ed):
         ("Código", ed["code"]),
         ("Versión", VERSION),
         ("Fecha", DATE),
-        ("Autor", "[NOMBRE DEL AUTOR]"),
+        ("Autor", AUTOR),
         ("Institución", "[INSTITUCIÓN / EMPRESA]"),
         ("Clasificación", "Uso interno · Documento académico"),
         ("Idioma", "Español"),
@@ -621,11 +622,11 @@ def add_document_control(doc, ed):
     paragraph.paragraph_format.space_after = Pt(8)
 
     rows = [
-        ["3.1.0", "24 nov 2026", "[AUTOR]", "[REVISOR]", "[APROBADOR]",
+        ["3.1.0", "24 nov 2026", AUTOR, "[REVISOR]", "[APROBADOR]",
          "Compendio completo: documentación, diagramas, marco normativo y paquete legal."],
-        ["3.0.0", "17 nov 2026", "[AUTOR]", "[REVISOR]", "[APROBADOR]",
+        ["3.0.0", "17 nov 2026", AUTOR, "[REVISOR]", "[APROBADOR]",
          "Cierre funcional del ERP y despliegue en operación."],
-        ["2.0.0", "3 nov 2026", "[AUTOR]", "[REVISOR]", "[APROBADOR]",
+        ["2.0.0", "3 nov 2026", AUTOR, "[REVISOR]", "[APROBADOR]",
          "Documentación funcional, técnica y visual."],
     ]
     table_from_rows(
@@ -1632,7 +1633,7 @@ def configure_legal(doc, meta):
     )
     doc.core_properties.title = meta["title"]
     doc.core_properties.subject = "Documento legal — borrador"
-    doc.core_properties.author = "[RAZÓN SOCIAL]"
+    doc.core_properties.author = AUTOR
     return ed
 
 
@@ -1667,6 +1668,7 @@ def add_legal_cover(doc, ed, meta):
         ("Código", meta["code"]),
         ("Versión", "1.0 (borrador)"),
         ("Fecha", DATE),
+        ("Autor", AUTOR),
         ("Clasificación", "Confidencial · Borrador"),
         ("Marco legal", "República de Colombia"),
         ("Revisión jurídica", "[ABOGADO / FIRMA]"),
@@ -1697,9 +1699,9 @@ def add_legal_front(doc, ed, meta):
     page_break(doc)
     front_title(doc, "Control del documento")
     rows = [
-        ["1.0", DATE, "[AUTOR]", "[REVISOR]", "[ABOGADO]",
+        ["1.0", DATE, AUTOR, "[REVISOR]", "[ABOGADO]",
          "Versión inicial para revisión jurídica."],
-        ["0.9", DATE, "[AUTOR]", "[REVISOR]", "—",
+        ["0.9", DATE, AUTOR, "[REVISOR]", "—",
          "Borrador de trabajo."],
     ]
     table_from_rows(doc, ["Versión", "Fecha", "Autor", "Revisión", "Aprobación", "Cambios"],
