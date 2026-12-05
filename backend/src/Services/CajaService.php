@@ -15,6 +15,19 @@ final class CajaService extends BaseService
         $saldos      = $this->getSaldosPorDestino($desde, $hasta);
         $movimientos = $this->getMovimientos($desde, $hasta);
 
+        // MySQL entrega los DECIMAL como texto; el contrato JSON es numérico.
+        foreach ($saldos as &$s) {
+            $s['total'] = $this->decimal($this->dinero($s['total']));
+            $s['transacciones'] = (int) $s['transacciones'];
+        }
+        unset($s);
+
+        foreach ($movimientos as &$m) {
+            $m['total'] = $this->decimal($this->dinero($m['total']));
+            $m['num_pagos'] = (int) $m['num_pagos'];
+        }
+        unset($m);
+
         return [
             'flujo' => [
                 'ingresos'    => $this->decimal($ingresos),

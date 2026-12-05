@@ -108,7 +108,7 @@ final class VentaService extends BaseService
 
             // 3. Gastos de reparto
             foreach ($data['gastos_reparto'] ?? [] as $g) {
-                $this->ventaRepo->insertGastoReparto($ventaId, $g);
+                $this->ventaRepo->insertGastoReparto($ventaId, $this->gastoReparto($g));
             }
 
             // 4. Pago inicial
@@ -291,6 +291,17 @@ final class VentaService extends BaseService
         $decimales = $monto->toCents() % 100 === 0 ? 0 : 2;
 
         return '$' . number_format($monto->toCents() / 100, $decimales, ',', '.');
+    }
+
+    /**
+     * Gasto de reparto validado: tipo existente y monto con dos decimales.
+     */
+    private function gastoReparto(array $g): array
+    {
+        $g['tipo_gasto_id'] = $this->id($g, 'tipo_gasto_id', 'El tipo de gasto');
+        $g['monto'] = $this->importe($g, 'monto', 'El monto del gasto')->toDecimal();
+
+        return $g;
     }
 
     /**

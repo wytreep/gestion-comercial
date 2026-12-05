@@ -203,6 +203,25 @@ abstract class BaseService extends BaseRepository
     }
 
     /**
+     * Importe monetario estrictamente mayor que cero.
+     *
+     * @param array<string,mixed> $data
+     */
+    protected function importePositivo(
+        array $data,
+        string $field,
+        string $label,
+    ): Money {
+        $value = $this->importe($data, $field, $label);
+
+        if ($value->toCents() <= 0) {
+            throw new ValidationException([$field => "{$label} debe ser mayor a cero."]);
+        }
+
+        return $value;
+    }
+
+    /**
      * Importe leído de la base de datos. MySQL entrega `DECIMAL` como texto
      * ("299.97"), que es justo lo que `Money::fromDecimal` espera; un `int`
      * llega así cuando la columna es `INT` o `SUM` devuelve cero.

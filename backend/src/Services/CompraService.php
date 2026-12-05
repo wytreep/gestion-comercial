@@ -49,20 +49,20 @@ final class CompraService extends BaseService
 
             foreach ($items as $item) {
                 $cantidad = (float) ($item['cantidad'] ?? 0);
-                $precio   = (float) ($item['precio_unitario'] ?? 0);
+                $precio   = $this->importe($item, 'precio_unitario', 'El precio unitario');
                 $prodId   = (int)   ($item['producto_id'] ?? 0);
                 $kilos    = isset($item['kilos_estimados']) && $item['kilos_estimados'] !== ''
                     ? (float) $item['kilos_estimados']
                     : null;
 
-                if ($cantidad <= 0 || $precio <= 0 || $prodId <= 0) {
+                if ($cantidad <= 0 || $precio->toCents() <= 0 || $prodId <= 0) {
                     throw new ValidationException(['items' => 'Datos de item inválidos.']);
                 }
 
                 $producto = $this->productoRepo->findRaw($prodId);
                 if (!$producto || (int) $producto['activo'] !== 1) throw new NotFoundException('Producto');
 
-                $this->compraRepo->insertItem($compraId, $prodId, $cantidad, $precio, $kilos);
+                $this->compraRepo->insertItem($compraId, $prodId, $cantidad, $precio->toDecimal(), $kilos);
 
                 // Stock: los productos por empaque usan los kilos pesados;
                 // el resto, la cantidad en su propia unidad.
@@ -79,7 +79,7 @@ final class CompraService extends BaseService
             }
 
             foreach ($data['gastos'] ?? [] as $g) {
-                $this->compraRepo->insertGasto($compraId, $g);
+                $this->compraRepo->insertGasto($compraId, $this->gasto($g));
             }
 
             return $compraId;
@@ -124,20 +124,20 @@ final class CompraService extends BaseService
 
                 foreach ($data['items'] as $item) {
                     $cantidad = (float) ($item['cantidad'] ?? 0);
-                    $precio   = (float) ($item['precio_unitario'] ?? 0);
+                    $precio   = $this->importe($item, 'precio_unitario', 'El precio unitario');
                     $prodId   = (int)   ($item['producto_id'] ?? 0);
                     $kilos    = isset($item['kilos_estimados']) && $item['kilos_estimados'] !== ''
                         ? (float) $item['kilos_estimados']
                         : null;
 
-                    if ($cantidad <= 0 || $precio <= 0 || $prodId <= 0) {
+                    if ($cantidad <= 0 || $precio->toCents() <= 0 || $prodId <= 0) {
                         throw new ValidationException(['items' => 'Datos de item inválidos.']);
                     }
 
                     $producto = $this->productoRepo->findRaw($prodId);
                     if (!$producto) throw new NotFoundException('Producto');
 
-                    $this->compraRepo->insertItem($id, $prodId, $cantidad, $precio, $kilos);
+                    $this->compraRepo->insertItem($id, $prodId, $cantidad, $precio->toDecimal(), $kilos);
 
                     $delta = $producto['unidad_medida'] === 'canasta'
                         ? ($kilos !== null && $kilos > 0
@@ -152,10 +152,21 @@ final class CompraService extends BaseService
                 }
 
                 foreach ($data['gastos'] ?? [] as $g) {
-                    $this->compraRepo->insertGasto($id, $g);
+                    $this->compraRepo->insertGasto($id, $this->gasto($g));
                 }
             }
         });
+    }
+
+    /**
+     * Gasto de compra validado: tipo existente y monto con dos decimales.
+     */
+    private function gasto(array $g): array
+    {
+        $g['tipo_gasto_id'] = $this->id($g, 'tipo_gasto_id', 'El tipo de gasto');
+        $g['monto'] = $this->importe($g, 'monto', 'El monto del gasto')->toDecimal();
+
+        return $g;
     }
 
     public function cambiarEstado(int $id, string $estado): void

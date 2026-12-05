@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Domain\Money;
 use App\Exceptions\BusinessException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -75,8 +76,8 @@ final class ProductoService extends BaseService
             'La unidad de medida'
         );
 
-        $precioCompra = $this->positivo($data, 'precio_compra', 'El precio de compra');
-        $precioVenta  = $this->positivo($data, 'precio_venta', 'El precio de venta');
+        $precioCompra = $this->importePositivo($data, 'precio_compra', 'El precio de compra');
+        $precioVenta  = $this->importePositivo($data, 'precio_venta', 'El precio de venta');
         $kilos        = $this->kilosPorCanasta($data, $unidad);
         $stockInicial = $this->noNegativo($data, 'stock_inicial', 'El stock inicial');
 
@@ -87,8 +88,8 @@ final class ProductoService extends BaseService
                 'categoria_id'      => $categoriaId,
                 'nombre'            => $nombre,
                 'unidad_medida'     => $unidad,
-                'precio_compra'     => $precioCompra,
-                'precio_venta'      => $precioVenta,
+                'precio_compra'     => $precioCompra->toDecimal(),
+                'precio_venta'      => $precioVenta->toDecimal(),
                 'kilos_por_canasta' => $kilos,
             ]);
 
@@ -134,13 +135,13 @@ final class ProductoService extends BaseService
             'unidad_medida',
             'La unidad de medida'
         );
-        $precioCompra = $this->positivo($data, 'precio_compra', 'El precio de compra');
-        $precioVenta  = $this->positivo($data, 'precio_venta', 'El precio de venta');
+        $precioCompra = $this->importePositivo($data, 'precio_compra', 'El precio de compra');
+        $precioVenta  = $this->importePositivo($data, 'precio_venta', 'El precio de venta');
         $kilos        = $this->kilosPorCanasta($data, $unidad);
         $motivo       = $this->textoOpcional($data, 'motivo', 200);
 
-        $cambioPrecio = round((float) $actual['precio_compra'], 2) !== $precioCompra
-            || round((float) $actual['precio_venta'], 2) !== $precioVenta;
+        $cambioPrecio = !Money::fromDecimal((string) $actual['precio_compra'])->equals($precioCompra)
+            || !Money::fromDecimal((string) $actual['precio_venta'])->equals($precioVenta);
 
         return $this->db->transaction(function () use (
             $id, $categoriaId, $nombre, $unidad, $precioCompra, $precioVenta, $kilos, $cambioPrecio, $motivo
@@ -148,8 +149,8 @@ final class ProductoService extends BaseService
             if ($cambioPrecio) {
                 $this->repo->insertHistorialPrecio(
                     $id,
-                    $precioCompra,
-                    $precioVenta,
+                    $precioCompra->toDecimal(),
+                    $precioVenta->toDecimal(),
                     $motivo ?? 'Edición de producto'
                 );
             }
@@ -158,8 +159,8 @@ final class ProductoService extends BaseService
                 'categoria_id'      => $categoriaId,
                 'nombre'            => $nombre,
                 'unidad_medida'     => $unidad,
-                'precio_compra'     => $precioCompra,
-                'precio_venta'      => $precioVenta,
+                'precio_compra'     => $precioCompra->toDecimal(),
+                'precio_venta'      => $precioVenta->toDecimal(),
                 'kilos_por_canasta' => $kilos,
             ]);
 
@@ -176,15 +177,15 @@ final class ProductoService extends BaseService
             throw new NotFoundException('Producto');
         }
 
-        $precioCompra = $this->positivo($data, 'precio_compra', 'El precio de compra');
-        $precioVenta  = $this->positivo($data, 'precio_venta', 'El precio de venta');
+        $precioCompra = $this->importePositivo($data, 'precio_compra', 'El precio de compra');
+        $precioVenta  = $this->importePositivo($data, 'precio_venta', 'El precio de venta');
         $kilos        = (isset($data['kilos_por_canasta']) && $data['kilos_por_canasta'] !== '' && $data['kilos_por_canasta'] !== null)
             ? $this->positivo($data, 'kilos_por_canasta', 'Los kilos por canasta', 3)
             : null;
         $motivo       = $this->textoOpcional($data, 'motivo', 200);
 
-        $this->repo->insertHistorialPrecio($id, $precioCompra, $precioVenta, $motivo);
-        $this->repo->updatePrecio($id, $precioCompra, $precioVenta, $kilos);
+        $this->repo->insertHistorialPrecio($id, $precioCompra->toDecimal(), $precioVenta->toDecimal(), $motivo);
+        $this->repo->updatePrecio($id, $precioCompra->toDecimal(), $precioVenta->toDecimal(), $kilos);
 
         return $this->detalle($id);
     }

@@ -142,7 +142,7 @@ final class ProductoRepository extends BaseRepository
         return $this->queryOne($sql . ' LIMIT 1', $params) !== null;
     }
 
-    public function updatePrecio(int $id, float $pc, float $pv, ?float $kpc): void
+    public function updatePrecio(int $id, string $pc, string $pv, ?float $kpc): void
     {
         if ($kpc !== null) {
             $this->execute(
@@ -157,7 +157,7 @@ final class ProductoRepository extends BaseRepository
         }
     }
 
-    public function insertHistorialPrecio(int $id, float $pc, float $pv, ?string $motivo): void
+    public function insertHistorialPrecio(int $id, string $pc, string $pv, ?string $motivo): void
     {
         $this->insert(
             'INSERT INTO historial_precios (producto_id,precio_compra,precio_venta,motivo) VALUES(:id,:pc,:pv,:m)',

@@ -71,7 +71,7 @@ final class CompraRepository extends BaseRepository
         $this->execute('UPDATE compras SET estado=:est WHERE id=:id', [':est'=>$estado,':id'=>$id]);
     }
 
-    public function insertItem(int $compraId, int $prodId, float $cant, float $precio, ?float $kilos): void
+    public function insertItem(int $compraId, int $prodId, float $cant, string $precio, ?float $kilos): void
     {
         $this->insert(
             'INSERT INTO detalle_compra (compra_id,producto_id,cantidad,precio_unitario,kilos_estimados)

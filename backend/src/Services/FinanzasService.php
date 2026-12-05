@@ -35,10 +35,10 @@ final class FinanzasService extends BaseService
         $desde = $mes . '-01';
         $hasta = (new DateTimeImmutable($desde))->modify('+1 month')->format('Y-m-d');
 
-        $estado   = $this->getEstadoResultados($desde, $hasta);
+        $estado   = $this->getEstadoResultados($desde, $hasta, $dineroEstado);
         $flujo    = $this->getFlujo($desde, $hasta);
         $productos = $this->getProductos($desde, $hasta);
-        $indicadores = $this->getIndicadores($mes, $estado, $flujo, $productos);
+        $indicadores = $this->getIndicadores($mes, $estado, $dineroEstado, $flujo, $productos);
         $tendencia = $this->getTendencia($mes, 6);
         $comparativo = $this->getComparativo($mes);
 
@@ -56,7 +56,7 @@ final class FinanzasService extends BaseService
 
     // ── Estado de resultados ─────────────────────────────
 
-    private function getEstadoResultados(string $desde, string $hasta): array
+    private function getEstadoResultados(string $desde, string $hasta, ?array &$money = null): array
     {
         $ventas = $this->queryOne(
             "SELECT COUNT(*) AS pedidos,
@@ -92,6 +92,15 @@ final class FinanzasService extends BaseService
         $utilidadBruta     = $ingresos->subtract($costoVentas);
         $utilidadOperativa = $utilidadBruta->subtract($gastosOperativos);
         $centavosVentas    = $ingresos->toCents();
+
+        // Los indicadores siguen calculando sobre centavos, no sobre el float
+        // que ya se preparó para el JSON.
+        $money = [
+            'ingresos'      => $ingresos,
+            'utilidad_bruta' => $utilidadBruta,
+            'gastos'        => $gastosOperativos,
+            'costo_ventas'  => $costoVentas,
+        ];
 
         return [
             'ingresos_operacionales' => $this->decimal($ingresos),
@@ -360,8 +369,13 @@ final class FinanzasService extends BaseService
 
     // ── Indicadores ──────────────────────────────────────
 
-    private function getIndicadores(string $mes, array $estado, array $flujo, array $productos): array
-    {
+    private function getIndicadores(
+        string $mes,
+        array $estado,
+        array $dinero,
+        array $flujo,
+        array $productos,
+    ): array {
         $cartera = $this->queryOne(
             "SELECT COALESCE(SUM(saldo_pendiente), 0) AS total
              FROM ventas
@@ -389,32 +403,43 @@ final class FinanzasService extends BaseService
             [':mes' => $previo]
         ) ?? ['total' => 0];
 
-        $ventas        = $estado['ingresos_operacionales'];
-        $utilidadBruta = $estado['utilidad_bruta'];
-        $gastos        = $estado['gastos_operativos'];
-        $carteraTotal  = $this->decimal($this->dinero($cartera['total']));
-        $valorInv      = $this->decimal($this->dinero($inventario['valor']));
-        $ventasAnt     = $this->decimal($this->dinero($ventasPrevias['total']));
+        $ventas        = $dinero['ingresos'];
+        $utilidadBruta = $dinero['utilidad_bruta'];
+        $gastos        = $dinero['gastos'];
+        $costoVentas   = $dinero['costo_ventas'];
+        $carteraM      = $this->dinero($cartera['total']);
+        $valorInvM     = $this->dinero($inventario['valor']);
+        $ventasAntM    = $this->dinero($ventasPrevias['total']);
 
-        $margenRatio = $ventas > 0 ? $utilidadBruta / $ventas : 0.0;
+        $ventasCents    = $ventas->toCents();
+        $utilidadCents  = $utilidadBruta->toCents();
+        $gastosCents    = $gastos->toCents();
+        $costoCents     = $costoVentas->toCents();
+        $carteraCents   = $carteraM->toCents();
+        $valorInvCents  = $valorInvM->toCents();
+        $ventasAntCents = $ventasAntM->toCents();
+
+        $margenRatio = $ventasCents > 0 ? $utilidadCents / $ventasCents : 0.0;
 
         return [
-            'ticket_promedio'      => $estado['pedidos'] > 0 ? round($ventas / $estado['pedidos'], 0) : 0.0,
+            'ticket_promedio'      => $estado['pedidos'] > 0 ? round($ventasCents / 100 / $estado['pedidos'], 0) : 0.0,
             'margen_bruto'         => $estado['margen_bruto'],
             'margen_operativo'     => $estado['margen_operativo'],
-            'punto_equilibrio'     => $margenRatio > 0 ? round($gastos / $margenRatio, 0) : 0.0,
-            'cartera'              => $carteraTotal,
-            'dso'                  => $ventas > 0 ? round($carteraTotal / ($ventas / 30), 1) : 0.0,
-            'rotacion_inventario'  => $valorInv > 0 ? round($estado['costo_ventas'] / $valorInv, 2) : 0.0,
-            'valor_inventario'     => $valorInv,
-            'crecimiento_ventas'   => $ventasAnt > 0 ? round(($ventas - $ventasAnt) / $ventasAnt * 100, 1) : null,
-            'cartera_sobre_ventas' => $ventas > 0 ? round($carteraTotal / $ventas * 100, 1) : 0.0,
-            'cobertura_gastos'     => $gastos > 0 ? round($utilidadBruta / $gastos, 2) : 0.0,
+            'punto_equilibrio'     => $margenRatio > 0 ? round($gastosCents / $margenRatio / 100, 0) : 0.0,
+            'cartera'              => $this->decimal($carteraM),
+            'dso'                  => $ventasCents > 0 ? round($carteraCents / ($ventasCents / 30), 1) : 0.0,
+            'rotacion_inventario'  => $valorInvCents > 0 ? round($costoCents / $valorInvCents, 2) : 0.0,
+            'valor_inventario'     => $this->decimal($valorInvM),
+            'crecimiento_ventas'   => $ventasAntCents > 0
+                ? round(($ventasCents - $ventasAntCents) / $ventasAntCents * 100, 1)
+                : null,
+            'cartera_sobre_ventas' => $ventasCents > 0 ? round($carteraCents / $ventasCents * 100, 1) : 0.0,
+            'cobertura_gastos'     => $gastosCents > 0 ? round($utilidadCents / $gastosCents, 2) : 0.0,
             'compras_mes'          => $flujo['egresos'],
             'flujo_neto'           => $flujo['neto'],
             'saldo_caja'           => $flujo['posicion_caja'],
             'pedidos'              => (int) $estado['pedidos'],
-            'ventas'               => $ventas,
+            'ventas'               => $this->decimal($ventas),
             'productos_con_venta'  => count($productos),
         ];
     }
